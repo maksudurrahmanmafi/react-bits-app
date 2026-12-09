@@ -99,6 +99,30 @@ export default function App() {
     )
   }
 
+  // Group by product name (case-insensitive), in order of first appearance.
+  const groups = useMemo(() => {
+    const map = new Map<string, { name: string; items: Item[] }>()
+    for (const it of items) {
+      const name = it.name.trim() || "Untitled"
+      const key = name.toLowerCase()
+      if (!map.has(key)) map.set(key, { name, items: [] })
+      map.get(key)!.items.push(it)
+    }
+    return [...map.values()]
+  }, [items])
+
+  function toggleGroup(groupItems: Item[]) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      const all = groupItems.every((it) => next.has(it.id))
+      for (const it of groupItems) {
+        if (all) next.delete(it.id)
+        else next.add(it.id)
+      }
+      return next
+    })
+  }
+
   const allSelected = items.length > 0 && selected.size === items.length
   const totals = items.reduce(
     (acc, it) => {
@@ -261,19 +285,55 @@ export default function App() {
             No items yet. Add some product pictures above to get started.
           </div>
         ) : (
-          <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {items.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                currency={currency}
-                selected={selected.has(item.id)}
-                onToggle={() => toggle(item.id)}
-                onChange={(patch) => update(item.id, patch)}
-                onRemove={() => remove(new Set([item.id]))}
-              />
-            ))}
-          </section>
+          <div className="space-y-8">
+            {groups.map((group) => {
+              const groupAllSelected = group.items.every((it) => selected.has(it.id))
+              const groupSelectedCount = group.items.filter((it) => selected.has(it.id)).length
+              const groupTotal = group.items.reduce((s, it) => s + finalPrice(it), 0)
+              const groupOff = group.items.reduce((s, it) => s + discountValue(it), 0)
+              return (
+                <section key={group.name.toLowerCase()} aria-label={group.name}>
+                  <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 pb-2">
+                    <h2 className="text-lg font-semibold">{group.name}</h2>
+                    <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-600">
+                      {group.items.length} {group.items.length === 1 ? "picture" : "pictures"}
+                    </span>
+                    {groupSelectedCount > 0 && (
+                      <span className="text-xs text-emerald-700">{groupSelectedCount} selected</span>
+                    )}
+                    <div className="ml-auto flex items-center gap-4 text-sm">
+                      {groupOff > 0 && (
+                        <span className="text-rose-600">-{formatMoney(groupOff, currency)}</span>
+                      )}
+                      <span>
+                        Subtotal <b>{formatMoney(groupTotal, currency)}</b>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(group.items)}
+                        className={`${btn} border border-neutral-300 py-1 hover:bg-neutral-100`}
+                      >
+                        {groupAllSelected ? "Deselect group" : "Select group"}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                    {group.items.map((item) => (
+                      <ItemCard
+                        key={item.id}
+                        item={item}
+                        currency={currency}
+                        selected={selected.has(item.id)}
+                        onToggle={() => toggle(item.id)}
+                        onChange={(patch) => update(item.id, patch)}
+                        onRemove={() => remove(new Set([item.id]))}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
         )}
       </main>
 

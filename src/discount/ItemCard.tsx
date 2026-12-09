@@ -49,10 +49,23 @@ export default function ItemCard({ item, selected, currency, onToggle, onChange,
       </button>
 
       <div className="flex flex-1 flex-col gap-2 p-3">
+        {/* Name is saved on blur/Enter so the card doesn't jump between groups while typing. */}
         <input
+          key={item.name}
           className={`${inputCls} font-medium`}
-          value={item.name}
-          onChange={(e) => onChange({ name: e.target.value })}
+          defaultValue={item.name}
+          onBlur={(e) => {
+            const name = e.target.value.trim()
+            if (name && name !== item.name) onChange({ name })
+            else e.target.value = item.name
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur()
+            if (e.key === "Escape") {
+              e.currentTarget.value = item.name
+              e.currentTarget.blur()
+            }
+          }}
           aria-label="Product name"
         />
 
